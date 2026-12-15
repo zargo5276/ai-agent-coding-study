@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}한국 뉴스 모아보기{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="logo" href="/">한국 뉴스 모아보기</a>
+      <form class="search" action="/search" method="get" role="search">
+        <input type="search" name="q" value="{{ q or '' }}" placeholder="기사 검색" aria-label="검색어">
+        <select name="category" aria-label="카테고리">
+          <option value="">전체</option>
+          {% for slug, label in categories.items() %}
+          <option value="{{ slug }}" {% if search_category == slug %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit">검색</button>
+      </form>
+    </div>
+    <nav class="wrap tabs">
+      <a href="/" {% if not active %}aria-current="page"{% endif %}>전체</a>
+      {% for slug, label in categories.items() %}
+      <a href="/category/{{ slug }}" {% if active == slug %}aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+  </header>
+  <main class="wrap">
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="wrap site-footer">기사의 저작권은 각 언론사에 있습니다. 제목을 누르면 원문으로 이동합니다.</footer>
+</body>
+</html>

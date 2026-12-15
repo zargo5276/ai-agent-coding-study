@@ -1,0 +1,31 @@
+# 가상환경 / 의존성 (다시 설치하면 되는 것들)
+.venv/
+node_modules/
+__pycache__/
+*.pyc
+
+# 도구 캐시
+.pytest_cache/
+.ruff_cache/
+
+# 실행하면 생기는 데이터
+web/data/
+
+# --- 개인정보가 들어간 파일은 올리지 않는다 ---
+# 도장 이미지, 작성 완료된 신청서
+hwp/도장/
+hwp/*_작성완료.*
+
+# hwp/work 는 개인정보가 없는 스크립트와 빈 양식만 올린다
+hwp/work/*
+!hwp/work/dump.js
+!hwp/work/dump2.js
+!hwp/work/fill.js
+!hwp/work/shim.js
+!hwp/work/recompose.ps1
+!hwp/work/stamp.ps1
+!hwp/work/package.json
+!hwp/work/package-lock.json
+!hwp/work/form.hwp
+!hwp/work/form.md
+!hwp/work/dump.txt

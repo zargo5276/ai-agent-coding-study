@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }} · 한국 뉴스 모아보기{% endblock %}
+{% block content %}
+<h1>{{ heading }}</h1>
+{% if articles %}
+<ul class="articles">
+  {% for a in articles %}
+  <li class="article">
+    <a class="title" href="{{ a.url }}" target="_blank" rel="noopener">{{ a.title }}</a>
+    {% if a.summary %}<p class="summary">{{ a.summary }}</p>{% endif %}
+    <div class="meta">
+      <span class="badge">{{ categories[a.category] }}</span>
+      <span>{{ a.source }}</span>
+      <time datetime="{{ a.published_at.isoformat() }}Z">{{ a.published_at | kst }}</time>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% if pages > 1 %}
+<nav class="pager">
+  {% set base = request.url.remove_query_params('page') %}
+  {% if page > 1 %}<a href="{{ base.include_query_params(page=page - 1) }}">← 이전</a>{% endif %}
+  <span>{{ page }} / {{ pages }}</span>
+  {% if page < pages %}<a href="{{ base.include_query_params(page=page + 1) }}">다음 →</a>{% endif %}
+</nav>
+{% endif %}
+{% elif q is defined and q %}
+<p class="empty">검색 결과가 없습니다.</p>
+{% elif q is not defined %}
+<p class="empty">아직 수집된 기사가 없습니다. 잠시 후 새로고침하거나 <code>uv run collect</code>를 실행하세요.</p>
+{% endif %}
+{% endblock %}
