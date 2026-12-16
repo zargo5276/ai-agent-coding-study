@@ -44,19 +44,38 @@ def client(session_factory):
     app.dependency_overrides.clear()
 
 
-def test_index_lists_all_articles(client):
-    body = client.get("/").text
-    assert "대통령이 국회 연설" in body and "코스피 상승 마감" in body
+def titles(response):
+    return [item["title"] for item in response.json()["items"]]
+
+
+def test_categories_in_navigation_order(client):
+    labels = [c["label"] for c in client.get("/api/categories").json()]
+    assert labels == ["정치", "경제", "사회", "문화"]
+
+
+def test_articles_lists_newest_first(client):
+    body = client.get("/api/articles").json()
+    assert body["total"] == 2 and body["pages"] == 1
+    assert titles(client.get("/api/articles")) == ["코스피 상승 마감", "대통령이 국회 연설"]
+
+
+def test_published_at_is_marked_utc(client):
+    item = client.get("/api/articles").json()["items"][0]
+    assert item["published_at"] == "2026-12-15T02:00:00Z"
 
 
 def test_category_filters(client):
-    body = client.get("/category/economy").text
-    assert "코스피" in body and "대통령" not in body
-    assert client.get("/category/nope").status_code == 404
+    assert titles(client.get("/api/articles", params={"category": "economy"})) == ["코스피 상승 마감"]
+    assert client.get("/api/articles", params={"category": "nope"}).status_code == 404
 
 
 def test_search_matches_substring_in_title_and_summary(client):
-    assert "대통령이 국회 연설" in client.get("/search", params={"q": "대통령"}).text
-    assert "코스피" in client.get("/search", params={"q": "반도체"}).text
-    body = client.get("/search", params={"q": "대통령", "category": "economy"}).text
-    assert "검색 결과가 없습니다" in body
+    assert titles(client.get("/api/articles", params={"q": "대통령"})) == ["대통령이 국회 연설"]
+    assert titles(client.get("/api/articles", params={"q": "반도체"})) == ["코스피 상승 마감"]
+    body = client.get("/api/articles", params={"q": "대통령", "category": "economy"}).json()
+    assert body["items"] == [] and body["total"] == 0
+
+
+def test_search_terms_are_combined_with_and(client):
+    assert titles(client.get("/api/articles", params={"q": "코스피 반도체"})) == ["코스피 상승 마감"]
+    assert client.get("/api/articles", params={"q": "코스피 대통령"}).json()["total"] == 0

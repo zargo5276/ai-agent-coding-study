@@ -4,3 +4,6 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 data/
+# frontend (React)
+frontend/node_modules/
+frontend/dist/
