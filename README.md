@@ -9,7 +9,7 @@ AI 코딩 에이전트(Claude Code)에게 일을 시켜 가며 만든 실습 결
 | 폴더 | 무엇을 만들었나 | 난이도 | 배우는 것 |
 |---|---|---|---|
 | [`python/`](python) | 나이 계산기, 학점 계산기 | ★☆☆ | 파이썬 기초 문법, 함수 나누기, 입력 검증 |
-| [`web/`](web) | 한국 뉴스 모아보기 웹사이트 | ★★☆ | 웹 서버, DB, RSS 수집, 테스트 |
+| [`web/`](web) | 한국 뉴스 모아보기 웹사이트 (React + FastAPI + Supabase) | ★★☆ | 프론트엔드와 API 분리, DB, RSS 수집, 테스트 |
 | [`hwp/`](hwp) | 한글(HWP) 신청서 자동 작성 | ★★★ | 에이전트 스킬, 문서 구조 분석, 자동화 |
 
 권장 학습 순서: `python` → `web` → `hwp`
@@ -71,15 +71,21 @@ python grade_calc.py    # 학점 계산기
 
 ### 실행
 
-[uv](https://docs.astral.sh/uv/)가 필요합니다.
+[uv](https://docs.astral.sh/uv/)와 Node.js가 필요합니다.
 
 ```sh
 cd web
-uv sync                 # 의존성 설치 (.venv 생성)
-uv run korea-news       # 개발 서버 → http://127.0.0.1:8000
+uv sync                 # 백엔드 의존성 설치 (.venv 생성)
+uv run korea-news       # API 서버 → http://127.0.0.1:8000
 uv run collect          # 기사 한 번만 수집
-uv run pytest           # 테스트
+uv run pytest           # 백엔드 테스트
+
+cd frontend
+npm install
+npm run dev             # React 화면 → http://localhost:5173 (/api는 8000번으로 전달)
 ```
+
+운영 DB는 Supabase Postgres입니다. `DATABASE_URL`에 Supabase 연결 문자열을 넣으면 되고, 설정하지 않으면 로컬 SQLite(`data/news.db`)를 씁니다.
 
 > `uv run pytest`가 `trampoline failed` 오류를 내면 폴더를 옮겨서 `.venv` 경로가 깨진 것입니다.
 > `.venv` 폴더를 지우고 `uv sync`를 다시 하거나, `uv run python -m pytest`로 실행하세요.
@@ -88,9 +94,9 @@ uv run pytest           # 테스트
 
 | 역할 | 도구 | 한 줄 설명 |
 |---|---|---|
-| 웹 서버 | FastAPI + Uvicorn | URL 요청을 받아 파이썬 함수를 실행 |
-| 화면 | Jinja2 | HTML 템플릿에 데이터를 끼워 넣음 (서버 렌더링) |
-| DB | SQLAlchemy 2 + SQLite | 파이썬 클래스로 테이블을 다룸 (ORM) |
+| 화면 | React + Vite + TypeScript | 브라우저에서 API를 불러와 화면을 그림 |
+| API 서버 | FastAPI + Uvicorn | `/api/...` 요청을 받아 JSON으로 응답 |
+| DB | Supabase (Postgres) + SQLAlchemy 2 | 파이썬 클래스로 테이블을 다룸 (ORM) |
 | 수집 | httpx + feedparser | RSS를 내려받아 파싱 |
 | 주기 실행 | APScheduler | 15분마다 수집 |
 | 품질 | pytest, ruff | 테스트, 린트/포맷 |
@@ -102,9 +108,9 @@ uv run pytest           # 테스트
                                         |
                                     save_new (URL로 중복 제거)
                                         v
-                                   SQLite (data/news.db)
+                                 Supabase Postgres
                                         ^
-[브라우저] --GET /search?q=...--> main.py --SELECT--> templates/list.html --> HTML
+[React 화면] --GET /api/articles?q=...--> main.py --SELECT--> JSON --> ListPage.tsx 렌더링
 ```
 
 ### 코드 읽는 순서
@@ -118,11 +124,11 @@ uv run pytest           # 테스트
    - `parse_feed`: RSS 항목 → `Article`
    - `save_new`: 이미 저장된 URL은 건너뜀
    - `collect_all`: 한 피드가 실패해도 `try/except`로 넘어가고 나머지를 계속 수집
-4. **`main.py`** — 웹 서버.
+4. **`main.py`** — API 서버.
    - `lifespan`: 서버가 켜질 때 테이블 생성 + 스케줄러 시작
-   - `/`, `/category/{slug}`, `/search` 세 라우트가 모두 `render_list` 하나를 재사용
+   - `/api/categories`, `/api/articles` 두 엔드포인트. 검색과 카테고리 필터는 같은 쿼리에 조건을 덧붙임
    - `paginate`: `offset`/`limit`로 페이지 나누기
-5. **`templates/`** — `base.html`(공통 틀)을 `list.html`이 `extends`로 물려받음
+5. **`frontend/src/`** — `api.ts`(API 호출), `ListPage.tsx`(`/`, `/category/:slug`, `/search` 세 화면이 한 컴포넌트를 씀), `App.tsx`(머리글·검색창·탭)
 6. **`tests/`** — `conftest.py`가 메모리 DB를 만들어 주므로 테스트가 실제 DB와 네트워크를 건드리지 않습니다.
 
 설계 의도와 주의점은 [`web/CLAUDE.md`](web/CLAUDE.md)에 정리되어 있습니다. 이 파일은 에이전트가 다음 작업 때 읽는 "프로젝트 안내서"이기도 합니다.
@@ -131,8 +137,8 @@ uv run pytest           # 테스트
 
 - **ORM**: SQL을 직접 쓰는 대신 `select(Article).where(...)`처럼 파이썬으로 질의합니다.
 - **의존성 주입**: `session: DbSession`이라고 쓰면 FastAPI가 요청마다 DB 세션을 만들어 넣어 줍니다. 테스트에서는 이걸 가짜 DB로 바꿔 끼웁니다(`dependency_overrides`).
-- **시간은 UTC로 저장, 보여 줄 때만 KST로 변환**: `kst` 필터 참고.
-- **한국어 검색에 `LIKE '%단어%'`를 쓰는 이유**: "대통령이"처럼 조사가 붙기 때문에 단어 단위 검색은 놓치는 게 많습니다.
+- **시간은 UTC로 저장, 보여 줄 때만 KST로 변환**: API는 `Z`가 붙은 UTC 시각을 주고, `frontend/src/format.ts`가 한국 시간으로 바꿉니다.
+- **한국어 검색에 `ILIKE '%단어%'`를 쓰는 이유**: "대통령이"처럼 조사가 붙기 때문에 단어 단위 검색은 놓치는 게 많습니다.
 - **저작권**: 기사 본문은 저장하지 않고 제목·요약·링크만 저장합니다.
 
 ### 스스로 확인하기

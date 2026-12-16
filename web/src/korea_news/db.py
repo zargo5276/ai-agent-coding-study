@@ -29,13 +29,25 @@ class Article(Base):
     __table_args__ = (Index("ix_articles_category_published", "category", "published_at"),)
 
 
+def normalize_url(url: str) -> str:
+    """Accept a plain postgresql:// URL (as Supabase shows it) and use the psycopg 3 driver."""
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg://" + url.removeprefix("postgresql://")
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg://" + url.removeprefix("postgres://")
+    return url
+
+
 def make_engine(url: str = DATABASE_URL):
+    url = normalize_url(url)
     if url.startswith("sqlite:///"):
         from pathlib import Path
 
         Path(url.removeprefix("sqlite:///")).parent.mkdir(parents=True, exist_ok=True)
-    connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
-    return create_engine(url, connect_args=connect_args)
+    if url.startswith("sqlite"):
+        return create_engine(url, connect_args={"check_same_thread": False})
+    # Postgres (Supabase): drop connections the pooler has closed.
+    return create_engine(url, pool_pre_ping=True)
 
 
 engine = make_engine()

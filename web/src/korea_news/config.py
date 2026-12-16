@@ -7,7 +7,10 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = BASE_DIR.parents[1]
 
+# Supabase Postgres connection string (Project Settings > Database). Falls back to local SQLite for development.
 DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{PROJECT_ROOT / 'data' / 'news.db'}")
+# Origin of the React app, allowed by CORS when it is served from a different domain (e.g. Vercel).
+FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "http://localhost:5173")
 COLLECT_INTERVAL_MINUTES = int(os.getenv("COLLECT_INTERVAL_MINUTES", "15"))
 # Set to "0" to stop the web process from collecting on its own (e.g. in tests).
 ENABLE_SCHEDULER = os.getenv("ENABLE_SCHEDULER", "1") == "1"
